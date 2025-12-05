@@ -21,6 +21,12 @@ CORNER =
 COV  = on
 DUMP = on
 SIMMODE = RTL
+# SIM_TOP ?= simfile_rtl
+# SIM_TOOL ?= verilator
+# EXTRA_ARGS += --coverage
+# EXTRA_ARGS += --trace --trace-fst --trace-structs
+# VERILOG_SOURCES += $(PWD)/my_design.sv $(PWD)/my_package.sv
+# COCOTB_TOPLEVEL = my_design
 # SIMMODE = RTL or PRESIM or POSTSIM
 
 # ============================== initial VCS_option========================= #
@@ -47,29 +53,52 @@ VCS_OPT += -cm_noconst
 endif
 
 # ==========================select simfile================================ #
-ifeq	($(SIMMODE),PRESIM)
-SIMFILE = -f simfile/simfile_presim.f
-VCS_OPT += +define+PRESIM +notimingcheck
-LOG = log/sim/vcs_presim.log
-else
-ifeq	($(SIMMODE),POSTSIM)
-SIMFILE = -f simfile/simfile_postsim.f
-VCS_OPT += +define+POSTSIM +neg_tchk -negdelay +define+$(CORNER) +overlap
-LOG = log/sim/vcs_postsim.log
-else
-SIMFILE = -f simfile/simfile_rtl.f
-VCS_OPT += +notimingcheck
-LOG = log/sim/vcs_rtlsim.log
-endif
-endif
+# ifeq	($(SIMMODE),PRESIM)
+# SIMFILE = -f simfile/simfile_presim.f
+# VCS_OPT += +define+PRESIM +notimingcheck
+# LOG = log/sim/vcs_presim.log
+# else
+# ifeq	($(SIMMODE),POSTSIM)
+# SIMFILE = -f simfile/simfile_postsim.f
+# VCS_OPT += +define+POSTSIM +neg_tchk -negdelay +define+$(CORNER) +overlap
+# LOG = log/sim/vcs_postsim.log
+# else
+# SIMFILE = -f simfile/$(SIM_TOP).f
+# VCS_OPT += +notimingcheck
+# LOG = log/sim/vcs_rtlsim.log
+# endif
+# endif
+
+# ==========================Verilator lint option================================ #
+VERILATOR_ARGS=-Wall -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-WIDTHXZEXPAND
+VERILATOR_ARGS+=-Wno-EOFNEWLINE -Wno-DECLFILENAME -Wno-PINCONNECTEMPTY -Wno-GENUNNAMED -Wno-IMPORTSTAR -Wno-VARHIDDEN -Wno-UNUSEDPARAM -Wno-UNUSEDSIGNAL
 
 # ==========================frontend script command============================== #
 
-nlint:
-	nLint -95 -2001 -sv -rs ./nLint/my_nLint.rs -out ./log/nlint/nLint.log -f ./rtl/frontend_file.list
+nlint-%:
+	$(eval LINT_TOP := $*)
+	@echo "======= nlint LINT_TOP = $(LINT_TOP) ======="
+	nLint -95 -2001 -sv -rs ./nLint/my_nLint.rs -out ./log/nlint/nLint_$(LINT_TOP).log -f ./lintfile/$(LINT_TOP).list
 
-vcs:
+vlint-%:
+	$(eval LINT_TOP := $*)
+	@echo "======= verilator LINT_TOP = $(LINT_TOP) ======="
+	$(eval FILES=$(shell ./utils/expand_list.sh ./lintfile/$(LINT_TOP).list))
+	verilator --lint-only --timing $(VERILATOR_ARGS) -sv $(FILES) --top-module $(LINT_TOP) 2>&1 | less
+
+vcs-%:
+	$(eval SIM_TOP := $*)
+	@echo "========= vcs SIM_TOP = $(SIM_TOP) ======="
+	$(eval SIMFILE := -f simfile/$(SIM_TOP).f)
+	$(eval VCS_OPT += +notimingcheck)
+	$(eval LOG := log/sim/vcs_$(SIM_TOP).log)
 	vcs $(VCS_OPT) ./tsk/timescale.v $(SIMFILE) | tee $(LOG)
+
+ctb-%:
+	$(eval SIM_TOP := $*)
+	@echo "======= cocotb SIM_TOP = $(SIM_TOP) ======="
+	$(MAKE) -f testbench/$(SIM_TOP)/$(SIM_TOP).mk SIM_TOP=$(SIM_TOP)
+
 
 uvm:
 	vcs $(VCS_OPT) -ntb_opts uvm -timescale-1ns/1ps $(SIMFILE) | tee ./log/sim/uvm_report.log
@@ -77,7 +106,10 @@ uvm:
 cov:
 	urg -dir simv.vdb
 
-verdi:
+verdi-%:
+	$(eval SIM_TOP := $*)
+	@echo "======= SIM_TOP = $(SIM_TOP) ======="
+	$(eval SIMFILE := -f simfile/$(SIM_TOP).f)
 	verdi -sv -ssf ./fsdb/$(SIMMODE)$($FSDB_NUM).fsdb ./tsk/timescale.v $(SIMFILE) > ./log/sim/verdi.log
 	@echo "(>.<)"
 
