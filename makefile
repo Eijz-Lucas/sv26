@@ -97,7 +97,7 @@ vcs-%:
 ctb-%:
 	$(eval SIM_TOP := $*)
 	@echo "======= cocotb SIM_TOP = $(SIM_TOP) ======="
-	$(MAKE) -f testbench/$(SIM_TOP)/$(SIM_TOP).mk SIM_TOP=$(SIM_TOP)
+	$(MAKE) -f testbench/cocotb/$(SIM_TOP)/$(SIM_TOP).mk SIM_TOP=$(SIM_TOP)
 
 
 uvm:
