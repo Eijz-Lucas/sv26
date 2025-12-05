@@ -20,3 +20,6 @@ builds/
 *.fst
 __pycache__
 *.xml
+*.txt
+*.info
+cov_html
