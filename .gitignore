@@ -24,3 +24,16 @@ __pycache__
 *.info
 cov_html
 !requirements/*.txt
+sram_gen/
+*.drawio
+.DC_log_snapshot_*/
+alib-52/
+backend/results/
+*.pvl
+*.syn
+*.mr
+*.html
+*.csh
+*.pvk
+outputs/
+reports/

@@ -122,8 +122,20 @@ update: ${RUN_DIR_DCT}
 backup: ${RUN_DIR_DCT}
 	make backup DIR_BP=${DIR_BP} -C ${RUN_DIR_DCT}
 
-dc: ${RUN_DIR_DCT}
-	make dc TOP=${TOP} -C ${RUN_DIR_DCT}
+# ==========================dc command============================== #
+SCAN      			?= 0
+SPG_PLACEMENT_DEF 	?=
+SAIF_FILE 			?=
+
+dc-%:
+	$(eval DC_TOP := $*)
+	@echo "========= dc DC_TOP = $(DC_TOP) ======="
+	./utils/convert_to_absolute_path.sh ./backend/syn/dct/inputs/$(DC_TOP).f
+	$(eval LIST := ./backend/syn/dct/inputs/$(DC_TOP)_temp.f)
+	$(eval FUNC_SDC := ./backend/syn/dct/inputs/$(DC_TOP).func.sdc)
+	$(eval CMD := -x "set FUNC_SDC $(FUNC_SDC); set TOP $(DC_TOP); set SCAN $(SCAN); set FILE_LIST $(LIST); set SAIF_FILE $(SAIF_FILE);")
+	dc_shell-xg-t -no_gui $(CMD) -f ./backend/syn/dct/script/dc.tcl | tee ./backend/dc.log
+	rm ./backend/syn/dct/inputs/$(DC_TOP)_temp.f
 
 fm_dct: ${RUN_DIR_FM}
 	make fm_dct TOP=${TOP} RUN_DIR_DCT=${RUN_DIR_DCT} -C ${RUN_DIR_FM}
@@ -247,6 +259,16 @@ clean_sim:
 	-rm -rf ./csrc
 	-rm -rf ./simv*
 
+.PHONY: clean_dc
+clean_dc:
+	-rm -f ./*.pvl
+	-rm -f ./*.syn
+	-rm -f ./*.mr
+	-rm -f ./*.html
+	-rm -f ./*.csh
+	-rm -f ./*.pvk
+	-rm -rf ./.DC_log*
+	
 .PHONY: clearprj
 clearprj:
 	mkdir ../makefile_save
