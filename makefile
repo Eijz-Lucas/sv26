@@ -97,7 +97,7 @@ vcs-%:
 ctb-%:
 	$(eval SIM_TOP := $*)
 	@echo "======= cocotb SIM_TOP = $(SIM_TOP) ======="
-	$(MAKE) -f testbench/cocotb/$(SIM_TOP)/$(SIM_TOP).mk SIM_TOP=$(SIM_TOP)
+	$(MAKE) -f testbench/cocotb/ctb.mk SIM_TOP=$(SIM_TOP)
 
 
 uvm:
@@ -258,6 +258,9 @@ clean_sim:
 	-rm -f ./fsdb/*.fsdb
 	-rm -rf ./csrc
 	-rm -rf ./simv*
+	-rm -f *.dat
+	-rm -f *.fst
+	-rm -f *.vcd
 
 .PHONY: clean_dc
 clean_dc:
@@ -268,7 +271,16 @@ clean_dc:
 	-rm -f ./*.csh
 	-rm -f ./*.pvk
 	-rm -rf ./.DC_log*
+	-rm -rf alib-52
 	
+.PHONY: clean_nlint
+clean_nlint:
+	-rm -rf ./nLintDB
+	-rm -rf ./nLintLog
+
+.PHONY: clean_all
+clean_all: clean_dc clean_nlint clean_sim
+
 .PHONY: clearprj
 clearprj:
 	mkdir ../makefile_save
