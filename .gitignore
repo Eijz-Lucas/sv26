@@ -37,3 +37,13 @@ backend/results/
 *.pvk
 outputs/
 reports/
+.vscode/
+.metals/
+.bsp/
+project/target/
+project/.bloop/
+project/project/metals.sbt
+project/metals.sbt
+target/
+.bloop/
+!.scalafmt.conf

@@ -113,6 +113,36 @@ verdi-%:
 	verdi -sv -ssf ./fsdb/$(SIMMODE)$($FSDB_NUM).fsdb ./tsk/timescale.v $(SIMFILE) > ./log/sim/verdi.log
 	@echo "(>.<)"
 
+# ==========================SpinalHDL ========================================== #
+SBT ?= sbt
+SBTFLAGS ?=
+
+sbt-compile:
+	@echo "[SBT] compile"
+	@$(SBT) $(SBTFLAGS) compile
+
+sbt-clean:
+	@echo "[SBT] clean"
+	@$(SBT) $(SBTFLAGS) clean
+
+sbt-reload:
+	@echo "[SBT] reload"
+	@$(SBT) $(SBTFLAGS) reload
+
+sbt-%:
+	@case "$*" in \
+		compile|clean|reload|help) \
+		exit 0 ;; \
+	esac; \
+	pkg="$*"; \
+	if [ -n "$(SBT_TOP)" ]; then \
+		top="$(SBT_TOP)"; \
+	else \
+		top="$${pkg}_sv"; \
+	fi; \
+	echo "[INFO] runMain $$pkg.$$top"; \
+	$(SBT) $(SBTFLAGS) "runMain $$pkg.$$top"
+
 # ==========================backend script command============================== #
 
 # Update sdc and netlist to inputs/ directory
@@ -324,3 +354,17 @@ help:
 	@echo "make ramgen    : generate ram model"
 	@echo "make link      : generate module top file "
 	@echo "make simfilegen: generate simfile filelist according to rtl and testbench"
+	@echo -e "\n"
+	@echo "================ SpinalHDL ================"
+	@echo "make sbt-compile                 : compile the spinalhdl code"	
+	@echo "make sbt-clean                   : clean the generated files of spinalhdl"
+	@echo "make sbt-reload                  : reload the sbt project"
+	@echo "make sbt-<pkg>                   : generate rtl for the top-level object in the specified package"  
+	@echo "make sbt-<pkg> TOP=<top_object>  : generate rtl for the specified top-level object in the specified package"
+	@echo ""
+	@echo "Examples:"
+	@echo "  make sbt-uart"
+	@echo "    -> sbt \"runMain uart.uartsv\""
+	@echo ""
+	@echo "  make sbt-uart TOP=UartTopVerilog"
+	@echo "    -> sbt \"runMain uart.UartTopVerilog\""
