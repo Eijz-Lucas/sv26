@@ -34,7 +34,7 @@ VCS_OPT = -debug_pp -R -full64 +plusarg_save +v2k -sverilog +evalorder +no_notif
 
 ifeq	($(DUMP),on)
 VCS_OPT += +define+DUMP
-VCS_OPT += +FSDB=fsdb/$(SIMMODE)$(FSDB_NUM).fsdb
+# VCS_OPT += +FSDB=fsdb/$(SIMMODE)$(FSDB_NUM).fsdb
 VCS_OPT += +DUMP
 endif
 
@@ -91,6 +91,7 @@ vcs-%:
 	@echo "========= vcs SIM_TOP = $(SIM_TOP) ======="
 	$(eval SIMFILE := -f simfile/$(SIM_TOP).f)
 	$(eval VCS_OPT += +notimingcheck)
+	$(eval VCS_OPT += +FSDB=fsdb/$(SIM_TOP).fsdb)
 	$(eval LOG := log/sim/vcs_$(SIM_TOP).log)
 	vcs $(VCS_OPT) ./tsk/timescale.v $(SIMFILE) | tee $(LOG)
 
@@ -110,7 +111,7 @@ verdi-%:
 	$(eval SIM_TOP := $*)
 	@echo "======= SIM_TOP = $(SIM_TOP) ======="
 	$(eval SIMFILE := -f simfile/$(SIM_TOP).f)
-	verdi -sv -ssf ./fsdb/$(SIMMODE)$($FSDB_NUM).fsdb ./tsk/timescale.v $(SIMFILE) > ./log/sim/verdi.log
+	verdi -sv -ssf ./fsdb/$(SIM_TOP).fsdb ./tsk/timescale.v $(SIMFILE) > ./log/sim/verdi.log
 	@echo "(>.<)"
 
 # ==========================SpinalHDL ========================================== #
