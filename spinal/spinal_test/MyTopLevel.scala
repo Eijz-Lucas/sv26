@@ -21,6 +21,6 @@ case class MyTopLevel() extends Component {
     io.flag := (counter === 0) | io.cond1
 }
 
-object spinal_test_sv extends App {
+object spinal_testGeneration extends App {
     Config.spinal.generateSystemVerilog(MyTopLevel())
 }
