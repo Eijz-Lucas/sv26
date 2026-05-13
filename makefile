@@ -21,20 +21,12 @@ CORNER =
 COV  = on
 DUMP = on
 SIMMODE = RTL
-# SIM_TOP ?= simfile_rtl
-# SIM_TOOL ?= verilator
-# EXTRA_ARGS += --coverage
-# EXTRA_ARGS += --trace --trace-fst --trace-structs
-# VERILOG_SOURCES += $(PWD)/my_design.sv $(PWD)/my_package.sv
-# COCOTB_TOPLEVEL = my_design
-# SIMMODE = RTL or PRESIM or POSTSIM
 
 # ============================== initial VCS_option========================= #
 VCS_OPT = -debug_pp -R -full64 +plusarg_save +v2k -sverilog +evalorder +no_notifier +vc -R
 
 ifeq	($(DUMP),on)
 VCS_OPT += +define+DUMP
-# VCS_OPT += +FSDB=fsdb/$(SIMMODE)$(FSDB_NUM).fsdb
 VCS_OPT += +DUMP
 endif
 
@@ -51,23 +43,6 @@ VCS_OPT += -cm_cond allops+event+anywidth
 VCS_OPT += -cm_ignorepragmas
 VCS_OPT += -cm_noconst
 endif
-
-# ==========================select simfile================================ #
-# ifeq	($(SIMMODE),PRESIM)
-# SIMFILE = -f simfile/simfile_presim.f
-# VCS_OPT += +define+PRESIM +notimingcheck
-# LOG = log/sim/vcs_presim.log
-# else
-# ifeq	($(SIMMODE),POSTSIM)
-# SIMFILE = -f simfile/simfile_postsim.f
-# VCS_OPT += +define+POSTSIM +neg_tchk -negdelay +define+$(CORNER) +overlap
-# LOG = log/sim/vcs_postsim.log
-# else
-# SIMFILE = -f simfile/$(SIM_TOP).f
-# VCS_OPT += +notimingcheck
-# LOG = log/sim/vcs_rtlsim.log
-# endif
-# endif
 
 # ==========================Verilator lint option================================ #
 VERILATOR_ARGS=-Wall -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-WIDTHXZEXPAND
@@ -139,19 +114,10 @@ sbt-%:
 	if [ -n "$(SBT_TOP)" ]; then \
 		top="$(SBT_TOP)"; \
 	else \
-		top="$${pkg}_sv"; \
+		top="$${pkg}Generation"; \
 	fi; \
 	echo "[INFO] runMain $$pkg.$$top"; \
 	$(SBT) $(SBTFLAGS) "runMain $$pkg.$$top"
-
-# ==========================backend script command============================== #
-
-# Update sdc and netlist to inputs/ directory
-update: ${RUN_DIR_DCT}
-	make update TOP=${TOP} -C ${RUN_DIR_DCT}
-
-backup: ${RUN_DIR_DCT}
-	make backup DIR_BP=${DIR_BP} -C ${RUN_DIR_DCT}
 
 # ==========================dc command============================== #
 SCAN      			?= 0
@@ -167,17 +133,6 @@ dc-%:
 	$(eval CMD := -x "set FUNC_SDC $(FUNC_SDC); set TOP $(DC_TOP); set SCAN $(SCAN); set FILE_LIST $(LIST); set SAIF_FILE $(SAIF_FILE);")
 	dc_shell-xg-t -no_gui $(CMD) -f ./backend/syn/dct/script/dc.tcl | tee ./backend/dc.log
 	rm ./backend/syn/dct/inputs/$(DC_TOP)_temp.f
-
-fm_dct: ${RUN_DIR_FM}
-	make fm_dct TOP=${TOP} RUN_DIR_DCT=${RUN_DIR_DCT} -C ${RUN_DIR_FM}
-
-fm_apr: ${RUN_DIR_FM}
-	make fm_apr TOP=${TOP} -C ${RUN_DIR_FM}
-
-dc_link:
-	cp ./rtl/frontend_file.list ./backend/rel/rtl.lis
-	cat `more ./backend/rel/rtl.lis` > ./backend/rel/$(TOP).v
-	nLint -2001 -rs ./nLint/my_nLint.rs -out ./log/nlint/rel_nLint.log ./backend/rel/$(TOP).v
 
 # ==========================auto script command============================== #
 
@@ -255,20 +210,11 @@ __touchs: __mkdirs
 .PHONY: __touchs
 __gitkeeps: __mkdirs
 	touch testbench/.gitkeep
-#	touch rtl/.gitkeep
 	touch log/nlint/rtl/.gitkeep
 	touch log/sim/.gitkeep
 	touch fsdb/.gitkeep
-#	touch tsk/.gitkeep
-#	touch simfile/.gitkeep
-#	touch nLint/.gitkeep
-#	touch backend/rel/.gitkeep
-#	touch backend/sdc/.gitkeep
 	touch backend/formality/script/.gitkeep
 	touch backend/syn/backup/.gitkeep
-#	touch backend/syn/dct/inputs/.gitkeep
-#	touch backend/syn/dct/script/.gitkeep
-
 
 .PHONY: clean_dct
 clean_dct: ${RUN_DIR_DCT}
@@ -286,6 +232,7 @@ clean_sim:
 	-rm -f ./smiv*
 	-rm -f ./*.key
 	-rm -f ./log/sim/*.log
+	-rm -f ./log/sim/*.xml
 	-rm -f ./fsdb/*.fsdb
 	-rm -rf ./csrc
 	-rm -rf ./simv*

@@ -20,7 +20,7 @@ COCOTB_TOPLEVEL = $(SIM_TOP)
 
 # COCOTB_TEST_MODULES is the basename of the Python test file(s)
 COCOTB_TEST_MODULES = testbench.cocotb.$(SIM_TOP).test_$(SIM_TOP)
-COCOTB_RESULTS_FILE = builds/results_$(SIM_TOP).xml
+COCOTB_RESULTS_FILE = log/sim/cocotb_$(SIM_TOP).xml
 SIM_BUILD = builds/sim_build_$(SIM_TOP)
 
 # ----------------------------------------------------------

@@ -10,32 +10,93 @@
 | 2018-09-23 | 1.1      | 增加pyauto功能脚本                   | 伍元聪 |
 | 2020-04-16 | 1.2      | 增加数字后端综合与形式验证功能脚本   | 伍元聪 |
 | 2021-07-01 | 1.3      | 增加create_eda_env命令，修改命令描述 | 伍元聪 |
+| 2026-5-13  | 2.0      | 增加了对Verilator, CoCoTB, SpinalHDL等支持， 删除原来环境中失效的功能 | 刘子杰 | 
 [toc]
 
-# 建立文件体系
+# 环境依赖
 
-`create_eda_env`
+## Verilator
+`Verilator 5.042 2025-11-02 rev v5.042-51-gd91574507`
+官方文档https://verilator.org/guide/latest/
+```sh
+echo "export PATH=/home/liuzijie/verilator-install/usr/local/bin:$PATH" >> ~/.zshrc
+echo "export VERILATOR_ROOT=/home/liuzijie/verilator-install/usr/local/share/verilator" >> ~/.zshrc 
+```
+安装检查
+```sh
+verilator --version
+#Verilator 5.042 2025-11-02 rev v5.042-51-gd91574507
+```
+
+## CoCoTB
+`cocotb = 2.0.0`
+官方文档https://docs.cocotb.org/en/stable/quickstart.html
+安装检查
+```sh
+cocotb-config --version
+#2.0.0
+```
+
+## SpinalHDL
+官方文档https://spinalhdl.github.io/SpinalDoc-RTD/zh_CN/master/SpinalHDL/Getting%20Started/Install%20and%20setup.html
+
+# 建立环境
+
+在`.bashrc`文件或`.zshrc`文件添加如下代码，使用命令`create_eda_prj <project_name> [parent_dir]`克隆项目模板
+```sh
+create_eda_prj() {
+  local prj_name="$1"
+  local parent_dir="${2:-$PWD}"
+
+  if [ -z "$prj_name" ]; then
+    echo "Usage: create_eda_prj <project_name> [parent_dir]" >&2
+    return 2
+  fi
+
+  case "$parent_dir" in
+    "~") parent_dir="$HOME" ;;
+    "~/"*) parent_dir="$HOME/${parent_dir#~/}" ;;
+  esac
+
+  local template_repo="$HOME/prj/eda_env/eda_env"
+  local prj_dir="$parent_dir/$prj_name"
+
+  if [ ! -d "$template_repo" ]; then
+    echo "Template path not found: $template_repo" >&2
+    return 1
+  fi
+
+  if [ -e "$prj_dir" ]; then
+    echo "Target already exists: $prj_dir" >&2
+    return 1
+  fi
+
+  mkdir -p "$parent_dir" || return 1
+
+  git clone --branch release --single-branch --depth 1 "$template_repo" "$prj_dir" || return $?
+
+  rm -rf "$prj_dir/.git" || return 1
+
+  echo "Created EDA project: $prj_dir (from $template_repo:release, .git removed)"
+}
+```
 
 该命令将会自动创建设计环境所需的文件夹和部分所需的文件，包括：
--  docs                               //文档以及相关初始化脚本
--  backend                        //数字后端工作路径
--  rtl			                       //RTL设计文件路径
--  simfile			              //前后仿文件列表路径
--  testbench       	         //tb文件路径
--  nLint		      	          //nLint规则文件路径
--  tsk				               //仿真时间尺度文件路径
--  fsdb			            	//仿真波形文件路径
--  log				              //日志文件路径
-
-
+-  docs 项目文档(包括环境使用说明)
+-  backend 数字后端工作路径
+-  rtl RTL设计文件路径
+-  simfile 前后仿文件列表路径
+-  testbench tb文件路径
+-  nLint nLint规则文件路径
+-  tsk 仿真时间尺度文件路径
+-  fsdb 仿真波形文件路径
+-  log 日志文件路径
 
 # EDA工具Docker环境
 
 `dsh; eda`
 
-该命令将进入所有数字IC EDA软件环境，**本文档中所有命令需在EDA Docker环境中执行**
-
-
+该命令将进入所有数字IC EDA软件环境，**本文档中所有需要DC/VCS/Verdi的命令需在EDA Docker环境中执行(或使用dmk代替make:dmk会进入EDA Docker环境运行make)**
 
 # 数字前端
 
@@ -43,41 +104,60 @@
 
 若要完成整个数字前端仿真流程工作，需在建立完目录后做以下工作
 
-- 将源文件（.v文件）放置到`./rtl/`目录下，tb文件（.v/.sv）放置到`./testbench/`目录下
+- 将源文件（.v文件）放置到`./rtl/`目录下，tb文件（.v/.sv/）放置到`./testbench/`目录下，如果使用CoCoTB，将文件放在`./testbench/cocotb/`目录下
 - 建议使用自动化生成testbench文件命令：`pyauto tbgen ./rtl/xx.v ./testbench/`
-- 根据仿真情形（RTL/PRE/POST）在`./simfile/`目录下对应的仿真列表文件中添加参与仿真的文件名（建议使用自动化命令生成`pyauto simfilegen ./rtl/ ./testbench/xx.sv ./simfile/simfile_xx.f`），生成的文件内容格式如下所示：
-```
-    ./testbench/tb_file1.sv                #testbench文件
-    ./rtl/file1.v                       #rtl顶层文件
-    ./rtl/file2.v                       #rtl其他文件
-```
-
+- 可以使用`./testbench/cocotb/base.py`构建软硬件协同的验证框架，具体见
+<!-- TODO 加入base.py -->
+- 根据当前的仿真任务，将仿真所需的文件列表放入`./simfile/`目录下并用顶层名命名
 - 若要修改仿真时间尺度，在`./tsk/`目录下的`timescale.v`文件中修改仿真时间尺度规定，默认如    
 ```
-	`timescale 1ns/1ps
+`timescale 1ns/1ps
 ```
+<!-- TODO 修改timscale.v的位置，为啥放./tsk/下面，莫名其妙 -->
 
 ## VCS仿真
 
-`make vcs SIMMODE=RTL FSDB_NUM=num`
+`dmk vcs-<SIM_TOP>`
 
-该命令将启用VCS仿真，`SIMMODE`参数为仿真模式选择（RTL级仿真，PRE网表级前仿，POST网表级后仿）缺省默认为`RTL`，`FSDB_NUM`参数为仿真波形文件名缺省为空。参加仿真的文件为`simfile/simfile_rtl.f`文件列表中的文件，产生的报告将保存在`./log/sim/vcs_rtlsim.log`
+该命令将启用VCS仿真，`<SIM_TOP>`需填入仿真顶层，参加仿真的文件为`simfile/<SIM_TOP>.f`文件列表中的文件，产生的报告将保存在`./log/sim/vcs_<SIM_TOP>.log`
+
+> vcs仿真时SIM_TOP和dut顶层module名可以不一致，VCS会自动找仿真顶层
+
+## Verilator + CoCoTB仿真
+
+`make ctb-<SIM_TOP>`
+
+该命令将启用VCS仿真，`<SIM_TOP>`需填入仿真顶层，参加仿真的文件为`simfile/<SIM_TOP>.f`文件列表中的文件，CoCoTB将调用`./testbench/cocotb/<SIM_TOP>/test_<SIM_TOP>.py`作为Python测试文件，产生的报告将保存在`./log/sim/cocotb_<SIM_TOP>.log`
+
+> 修改EXTRA_ARGS参数后需要重新编译才会生效，重新编译需要手动删除./builds/下的对应文件夹
 
 ## Verdi查看波形
 
-`make verdi`
+`dmk verdi-<SIM_TOP>`
 
-该命令启用Verdi查看波形，默认打开fsdb文件夹下的`rtl_$(FSDB_NUM).fsdb`文件
-
-`make verdi FSDB_NUM = num`
-
-该命令可使用Verdi查看指定的fsdb文件的波形
+该命令启用Verdi查看波形，默认打开`./fsdb/<SIM_TOP>.fsdb`波形文件
 
 ## nLint代码风格检查
 
-`make nlint`
+`dmk nlint`
 
-该命令将调用nLint对`./rtl/frontend_file.list`文件列表中的文件进行代码风格检查，产生的报告保存在`./log/nlintg/nLint.log`中
+该命令将调用nLint对`./lintfile/<LINT_TOP>.list`文件列表中的文件进行代码风格检查，产生的报告保存在`./log/nlintg/nLint.log`中
+
+## vlint代码风格检车
+
+该命令将调用Verilator对`./lintfile/<LINT_TOP>.list`文件列表中的文件进行代码风格检查
+
+## SpinalHDL工具链
+
+项目目录下的build.sbt中定义了SpinalHDL的版本、库和sbt项目名
+项目目录下的.scalafmt.conf定义了scala代码格式化参数
+
+`make sbt-compile` 编译当前所有的包
+`make sbt-clean` 清理编译
+`make sbt-<SBT_PKG> [TOP=SBT_TOP]`用于生成rtl代码，默认使用的生成函数是<SBT_PKG>Generation
+
+> vscode的Metals插件足够好用，还提供了语法高亮，自动补全，语法检查等功能，配置见官方文档
+> https://spinalhdl.github.io/SpinalDoc-RTD/zh_CN/master/SpinalHDL/Getting%20Started/Install%20and%20setup.html
 
 ## 仿真环境清理
 
@@ -86,6 +166,7 @@
 该命令将执行以下操作：
 
 -   清空log目录下的`./log/sim/*.log`文件
+-   清空log目录下的`./log/sim/*.xml`文件
 -   清空fsdb目录下的`*.fsdb`文件
 -   清空`./simv*`
 -   清空`./*.csrc`
@@ -95,44 +176,22 @@
 
 
 
-# 数字验证
+# UVM数字验证
 
-## UVM验证
-`make uvm`
-
-该命令将启用uvm验证，timescale被设为1ns/1ps，原`timescale.v`中的timescale失效，在启用前确保`simfile/simfile_rtl.f`中包含所有需仿真文件
-
-## VCS代码覆盖率检查
-
-`make cov`
-
-调用VCS仿真后，使用该命令可产生代码覆盖率检查文档
+待做
+<!-- TODO -->
 
 
 
 # 数字后端
 
-## 合并RTL设计文件
-
-`make dc_link TOP=topname`
-
-该命令将`./rtl/frontend_file.list`（可使用`pyauto flstgen ./rtl/ ./rtl/frontend_file.list`生成filelist）中包含的文件连接成一个`.v`文件，将其保存为`rel/$(TOP).v`；并运行nLint检查该文件的代码风格，产生的报告保存在`./log/nlintg/rel_nLint.log`中
-
-## 更新DC综合文件
-
-`make update TOP=topname`
-
-该命令将`./backend/rel/$(TOP).v ./backend/sdc/topfile.func.sdc ./backend/sdc/io.sdc`待综合以及约束文件更新至`./backend/syn/dct/inputs/$(TOP).v ./backend/syn/dct/inputs/$(TOP).func.sdc ./backend/syn/dct/inputs/io.sdc`对应的文件中
-
 ## DC逻辑综合
 
-`make dc TOP=topname`
+`dmk dc-<DC_TOP>`
 
-该命令将运行DC综合`./backend/syn/dct/inputs/`路径下的`$(TOP).v`文件，产生的报告保存`./backend/syn/dct/dc.log`文件中，在综合前，保证：
+该命令首先调用脚本`utils/convert_to_absolute_path.sh`将`./backend/syn/dct/inputs/<DC_TOP>.f`的路径转为绝对路径，将`./backend/syn/dct/inputs/$(DC_TOP).func.sdc`作为约束，产生的报告保存`./backend/syn/dct/dc.log`文件中
 
-- 	时序约束文件`./backend/sdc/topfile.func.sdc`和IO时序约束文件`./backend/sdc/io.sdc`已经根据要求修改
--   `./backend/syn/dct/script/`文件夹下对应的tcl脚本已经根据要求修改
--   确定`./backend/syn/dct/inputs/`下的待综合文件已经更新（已运行`make update TOP=topname`）
+>现在的综合脚本使用的是SMIC40工艺库(IC_Debugger项目所用)，计划添加更多工艺库
 
 ## DC综合结果备份
 
@@ -142,26 +201,14 @@
 
 ## DC综合环境清理
 
-`make clean_dct`
+`make clean_dc`
 
-该命令将删除`./backend/syn/dct/`目录下产生的临时文件、综合输出结果、报告日志等文件
+该命令将删除dc产生的临时文件、综合输出结果、报告日志等文件
 
-## Formality形式验证
+## 其他
 
-`make fm_dct TOP=topname `
-
-该命令将运行Formality对`./backend/syn/dct/inputs/`目录下的RTL文件`$(TOP).v`和`./backend/syn/dct/outputs/`目录下的综合网表文件`$(TOP).v`进行一致性验证，产生的报告保存`./backend/formality/fm_dct.log`文件中，在形式验证前，保证：
-
-- 已成功完成DC综合
--   `./backend/formality/script/`文件夹下对应的tcl脚本已经根据要求修改
-
-## Formality验证环境清理
-
-`make clean_fm`
-
-该命令将删除`./backend/formality/`目录下产生的临时文件、报告日志等文件
-
-
+待做
+<!-- TODO -->
 
 # 自动化脚本命令使用说明
 
@@ -253,10 +300,14 @@
     * SRC1: rtl file list
     * DST: destination file
 
-
-
 # 清空工程
 
 `make clearprj`
 
 该命令将完全清空下除了原始makefile模板文件以外的所有文件和目录，**非必要情况下不要使用此命令**
+
+# TODO
+
+- 加入UVM验证环境
+- 加入更多后端支持
+- 加入基于CoCoTB的验证框架
