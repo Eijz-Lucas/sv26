@@ -9,7 +9,7 @@ TOPLEVEL_LANG ?= verilog
 SIM_TOP ?= top
 SIM_TOP_MAKEFILE ?= testbench/cocotb/$(SIM_TOP)/makefile
 
-VERILOG_SOURCES += $(shell ./utils/expand_list.sh ./simfile/$(SIM_TOP).f)
+VERILOG_SOURCES += $(shell ./utils/expand_list.sh ./filelist/simfile/$(SIM_TOP).f)
 # use VHDL_SOURCES for VHDL files
 
 # default args

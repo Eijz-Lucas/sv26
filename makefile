@@ -53,40 +53,33 @@ VERILATOR_ARGS+=-Wno-EOFNEWLINE -Wno-DECLFILENAME -Wno-PINCONNECTEMPTY -Wno-GENU
 nlint-%:
 	$(eval LINT_TOP := $*)
 	@echo "======= nlint LINT_TOP = $(LINT_TOP) ======="
-	nLint -95 -2001 -sv -rs ./nLint/my_nLint.rs -out ./log/nlint/nLint_$(LINT_TOP).log -f ./lintfile/$(LINT_TOP).list
+	nLint -95 -2001 -sv -rs ./script/my_nLint.rs -out ./log/nlint/nLint_$(LINT_TOP).log -f ./filelist/lintfile/$(LINT_TOP).f
 
 vlint-%:
 	$(eval LINT_TOP := $*)
 	@echo "======= verilator LINT_TOP = $(LINT_TOP) ======="
-	$(eval FILES=$(shell ./utils/expand_list.sh ./lintfile/$(LINT_TOP).list))
+	$(eval FILES=$(shell ./utils/expand_list.sh ./filelist/lintfile/$(LINT_TOP).f))
 	verilator --lint-only --timing $(VERILATOR_ARGS) -sv $(FILES) --top-module $(LINT_TOP) 2>&1 | less
 
 vcs-%:
 	$(eval SIM_TOP := $*)
 	@echo "========= vcs SIM_TOP = $(SIM_TOP) ======="
-	$(eval SIMFILE := -f simfile/$(SIM_TOP).f)
+	$(eval SIMFILE := -f filelist/simfile/$(SIM_TOP).f)
 	$(eval VCS_OPT += +notimingcheck)
 	$(eval VCS_OPT += +FSDB=fsdb/$(SIM_TOP).fsdb)
 	$(eval LOG := log/sim/vcs_$(SIM_TOP).log)
-	vcs $(VCS_OPT) ./tsk/timescale.v $(SIMFILE) | tee $(LOG)
+	vcs $(VCS_OPT) ./testbench/timescale.v $(SIMFILE) | tee $(LOG)
 
 ctb-%:
 	$(eval SIM_TOP := $*)
 	@echo "======= cocotb SIM_TOP = $(SIM_TOP) ======="
 	$(MAKE) -f testbench/cocotb/ctb.mk SIM_TOP=$(SIM_TOP)
 
-
-uvm:
-	vcs $(VCS_OPT) -ntb_opts uvm -timescale-1ns/1ps $(SIMFILE) | tee ./log/sim/uvm_report.log
-
-cov:
-	urg -dir simv.vdb
-
 verdi-%:
 	$(eval SIM_TOP := $*)
 	@echo "======= SIM_TOP = $(SIM_TOP) ======="
-	$(eval SIMFILE := -f simfile/$(SIM_TOP).f)
-	verdi -sv -ssf ./fsdb/$(SIM_TOP).fsdb ./tsk/timescale.v $(SIMFILE) > ./log/sim/verdi.log
+	$(eval SIMFILE := -f filelist/simfile/$(SIM_TOP).f)
+	verdi -sv -ssf ./fsdb/$(SIM_TOP).fsdb ./testbench/timescale.v $(SIMFILE) > ./log/sim/verdi.log
 	@echo "(>.<)"
 
 # ==========================SpinalHDL ========================================== #
@@ -162,68 +155,6 @@ link: ${PYTHON_DIR}
 
 # ==========================system command============================== #
 
-.PHONY: new
-new: __docs __mkdirs __touchs __gitkeeps
-	@echo '`timescale 1ns/1ps' > ./tsk/timescale.v
-	cp ./docs/dc.makefile ${RUN_DIR_DCT}/makefile
-	cp ./docs/fm.makefile ${RUN_DIR_FM}/makefile
-	cp ./docs/*.rs nLint/
-	cp ./docs/dc*.tcl ${RUN_DIR_DCT}/script
-	cp ./docs/sc*.tcl ${RUN_DIR_DCT}/script
-	cp ./docs/path*.tcl ${RUN_DIR_DCT}/script
-	cp ./docs/fm*.tcl ${RUN_DIR_FM}/script
-	cp ./docs/*.sdc backend/sdc/
-	cp ./docs/synopsys_sim.setup .
-
-.PHONY: __docs
-__docs:
-	@echo "hello,designer"
-	-mkdir docs && mv *.* docs/
-
-.PHONY: __mkdirs
-__mkdirs:
-	mkdir -p testbench
-	mkdir -p rtl
-	mkdir -p log/nlint/rtl
-	mkdir -p log/sim
-	mkdir -p fsdb
-	mkdir -p tsk
-	mkdir -p simfile
-	mkdir -p nLint
-	mkdir -p backend/rel
-	mkdir -p backend/sdc
-	mkdir -p backend/formality/script
-	mkdir -p backend/syn/backup
-	mkdir -p backend/syn/dct/inputs
-	mkdir -p backend/syn/dct/script
-
-.PHONY: __touchs
-__touchs: __mkdirs
-	touch ./simfile/simfile_rtl.f
-	touch ./simfile/simfile_presim.f
-	touch ./simfile/simfile_postsim.f
-	touch ./backend/rel/rtl.lis
-	touch ./backend/syn/dct/inputs/backend_file.list
-	touch ./rtl/frontend_file.list
-	touch ./tsk/timescale.v
-
-.PHONY: __touchs
-__gitkeeps: __mkdirs
-	touch testbench/.gitkeep
-	touch log/nlint/rtl/.gitkeep
-	touch log/sim/.gitkeep
-	touch fsdb/.gitkeep
-	touch backend/formality/script/.gitkeep
-	touch backend/syn/backup/.gitkeep
-
-.PHONY: clean_dct
-clean_dct: ${RUN_DIR_DCT}
-	make clean TOP=${TOP} -C ${RUN_DIR_DCT}
-
-.PHONY: clean_fm
-clean_fm: ${RUN_DIR_FM}
-	make clean TOP=${TOP} -C ${RUN_DIR_FM}
-
 .PHONY: clean_sim
 clean_sim:
 	-rm -f ./*.log
@@ -239,6 +170,7 @@ clean_sim:
 	-rm -f *.dat
 	-rm -f *.fst
 	-rm -f *.vcd
+	-rm -rf ./verdiLog
 
 .PHONY: clean_dc
 clean_dc:
