@@ -75,6 +75,10 @@ ctb-%:
 	@echo "======= cocotb SIM_TOP = $(SIM_TOP) ======="
 	$(MAKE) -f testbench/cocotb/ctb.mk SIM_TOP=$(SIM_TOP)
 
+cov:
+	verilator_coverage --write-info coverage.info coverage.dat
+	genhtml coverage.info -o cov_html
+
 verdi-%:
 	$(eval SIM_TOP := $*)
 	@echo "======= SIM_TOP = $(SIM_TOP) ======="
@@ -171,6 +175,7 @@ clean_sim:
 	-rm -f *.fst
 	-rm -f *.vcd
 	-rm -rf ./verdiLog
+	-rm -rf ./cov_html
 
 .PHONY: clean_dc
 clean_dc:
