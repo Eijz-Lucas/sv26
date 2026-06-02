@@ -87,6 +87,9 @@ verdi-%:
 	verdi -sv -ssf ./fsdb/$(SIM_TOP).fsdb ./testbench/timescale.v $(SIMFILE) > ./log/sim/verdi.log
 	@echo "(>.<)"
 
+upload:
+	bash ./utils/upload_file.sh ./utils/files.f
+
 # ==========================SpinalHDL ========================================== #
 SBT ?= sbt
 SBTFLAGS ?=
