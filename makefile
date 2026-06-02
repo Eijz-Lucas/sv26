@@ -68,6 +68,7 @@ vcs-%:
 	$(eval VCS_OPT += +notimingcheck)
 	$(eval VCS_OPT += +FSDB=fsdb/$(SIM_TOP).fsdb)
 	$(eval LOG := log/sim/vcs_$(SIM_TOP).log)
+	$(eval VCS_OPT += +FSDB=fsdb/$(SIM_TOP).fsdb)
 	vcs $(VCS_OPT) ./testbench/timescale.v $(SIMFILE) | tee $(LOG)
 
 ctb-%:
