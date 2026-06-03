@@ -1,4 +1,5 @@
 filelist/
+log/
 rtl/
 testbench/
 utils/

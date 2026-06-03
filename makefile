@@ -1,6 +1,5 @@
 # ============================== set verdi env========================= #
 export LD_LIBRARY_PATH := ${LD_LIBRARY_PATH}:/app/synopsys/Verdi_O-2018.09-SP2/share/PLI/VCS/LINUX64
-export NOVAS_HOME := /app/synopsys/Verdi_O-2018.09-SP2
 
 PYTHON_DIR  := /home/public/eda_script/pyauto
 SRC1        := NONE

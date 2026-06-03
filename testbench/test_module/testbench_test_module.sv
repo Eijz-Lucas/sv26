@@ -24,7 +24,7 @@ initial begin
         $dumpvars(0,testbench_test_module.dut);
         #vcd_hold;
         # 100;
-        $fclose("./vcd_test_module.vcd");
+        // $fclose("./vcd_test_module.vcd");
     `endif
 end
 
