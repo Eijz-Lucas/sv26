@@ -87,7 +87,7 @@ verdi-%:
 	@echo "(>.<)"
 
 upload:
-	bash ./utils/upload_file.sh ./utils/files.f
+	bash ./utils/upload_file.sh ./filelist/project_files.f
 
 # ==========================SpinalHDL ========================================== #
 SBT ?= sbt

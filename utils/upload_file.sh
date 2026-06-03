@@ -6,7 +6,7 @@
 HOST="10.20.26.66:21"  # 服务器地址
 USER="student19"                 # 用户名
 PASS="3a1ffbaa"                 # 密码
-REMOTE_DIR="./demo"     # 远程目标目录              
+REMOTE_DIR="./"     # 远程目标目录              
 # ==========================================
 
 # 1. 检查参数
@@ -25,19 +25,15 @@ fi
 
 # 2. 动态获取当前工程文件夹名称并设定远程目录
 PROJECT_NAME=$(basename "$PWD")
-# 清理路径中多余的斜杠，安全拼接出完整的远程路径
 REMOTE_DIR="${REMOTE_BASE_DIR%/}/${PROJECT_NAME}"
 
 echo "📂 当前工程文件夹: $PROJECT_NAME"
-echo "🌐 远程目标目录: $REMOTE_DIR"
-echo "正在解析路径列表: $FILELIST ..."
+echo "🌐 远程目标主目录: $REMOTE_DIR"
+echo "正在解析路径列表并保留目录结构: $FILELIST ..."
 
 # 3. 构建 lftp 命令
 LFTP_CMDS=""
-
-# 使用 mkdir -p 创建远程文件夹（如果已存在则无视，如果不存在则自动创建）
 LFTP_CMDS+="mkdir -p \"${REMOTE_DIR}\""$'\n'
-# 切换进该文件夹
 LFTP_CMDS+="cd \"${REMOTE_DIR}\""$'\n'
 
 FILE_COUNT=0
@@ -46,22 +42,38 @@ MISSING_COUNT=0
 
 # 逐行读取 .f 文件
 while IFS= read -r filepath || [ -n "$filepath" ]; do
-    # 去除可能存在的 Windows 换行符 (\r)
     filepath=$(echo "$filepath" | tr -d '\r')
     
-    # 跳过空行
     if [ -z "$filepath" ]; then
         continue
     fi
 
-    # 判断是普通文件、文件夹还是不存在
+    # 剔除路径开头的 './'，确保相对路径更加规范
+    filepath="${filepath#./}"
+
     if [ -f "$filepath" ]; then
-        # 传输文件，默认覆盖同名文件
-        LFTP_CMDS+="put \"${filepath}\""$'\n'
+        # === 核心修改：处理普通文件的目录层级 ===
+        
+        # 获取该文件所在的目录 (例如 src/main/java)
+        dir_name=$(dirname "$filepath")
+        
+        # 如果它不在根目录，则在远程先创建对应的目录结构
+        if [ "$dir_name" != "." ]; then
+            LFTP_CMDS+="mkdir -p \"${dir_name}\""$'\n'
+        fi
+        
+        # 使用 -o 参数指定远程文件的具体路径，精准投放
+        LFTP_CMDS+="put \"${filepath}\" -o \"${filepath}\""$'\n'
         ((FILE_COUNT++))
+
     elif [ -d "$filepath" ]; then
-        # 传输文件夹，递归上传，默认覆盖更新同名文件
-        LFTP_CMDS+="mirror -R \"${filepath}\""$'\n'
+        # === 核心修改：处理文件夹的目录层级 ===
+        
+        # 先在远程创建好这个文件夹的路径
+        LFTP_CMDS+="mkdir -p \"${filepath}\""$'\n'
+        
+        # mirror -R 默认行为有偏差，强制指定 <本地目录> <远程目录> 确保路径层级完美映射
+        LFTP_CMDS+="mirror -R \"${filepath}\" \"${filepath}\""$'\n'
         ((DIR_COUNT++))
     else
         echo "⚠️ 警告: 路径 '$filepath' 不存在，已自动跳过。"
@@ -78,17 +90,17 @@ if [ "$TOTAL_VALID" -eq 0 ]; then
     exit 1
 fi
 
-echo "✅ 解析完毕！准备传输 $FILE_COUNT 个文件 和 $DIR_COUNT 个文件夹 到 $HOST 的 $REMOTE_DIR ..."
+echo "✅ 准备就绪！开始向 $HOST 镜像推送 $FILE_COUNT 个文件 和 $DIR_COUNT 个文件夹 (完全保持原有结构) ..."
 
-# 执行 lftp 批量传输
-# 如果使用 SFTP，请将下方的 lftp 改为 lftp -u "${USER}","${PASS}" sftp://"${HOST}"
+# 执行 lftp
+# 如果使用 SFTP，请改为 lftp -u "${USER}","${PASS}" sftp://"${HOST}"
 lftp -u "${USER}","${PASS}" "${HOST}" <<EOF
 $LFTP_CMDS
 EOF
 
 # 5. 检查最终结果
 if [ $? -eq 0 ]; then
-    echo "🎉 成功: 批量传输完成！(成功识别: $FILE_COUNT 文件, $DIR_COUNT 文件夹 | 跳过无效路径: $MISSING_COUNT 个)"
+    echo "🎉 成功: 带目录结构批量传输完美完成！"
 else
-    echo "❌ 失败: 传输过程中出现网络或权限错误，请检查服务器配置或账号权限。"
+    echo "❌ 失败: 传输过程中出现网络或权限错误，请检查服务器配置。"
 fi
